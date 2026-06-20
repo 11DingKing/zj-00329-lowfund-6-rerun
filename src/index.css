@@ -1,0 +1,148 @@
+/* 引入 Google Fonts 中文字体 */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* CSS 自定义属性，与 Tailwind 颜色体系对应 */
+:root {
+  /* 主色 */
+  --color-primary-50: #f0f4f8;
+  --color-primary-100: #d9e2ec;
+  --color-primary-200: #bcccdc;
+  --color-primary-300: #9fb3c8;
+  --color-primary-400: #829ab1;
+  --color-primary-500: #627d98;
+  --color-primary-600: #486581;
+  --color-primary-700: #1e3a5f;
+  --color-primary-800: #102a43;
+  --color-primary-900: #081a2d;
+
+  /* 强调色（金色） */
+  --color-accent: #c9a962;
+
+  /* 成功色 */
+  --color-success-50: #e6f7ee;
+  --color-success-100: #c2ecd3;
+  --color-success-200: #8ddcb0;
+  --color-success-300: #54c98d;
+  --color-success-400: #2bb673;
+  --color-success-500: #10a05a;
+  --color-success-600: #0a7f46;
+  --color-success-700: #085f36;
+  --color-success-800: #064025;
+  --color-success-900: #032012;
+
+  /* 警告色 */
+  --color-warning-50: #fef7e6;
+  --color-warning-100: #fce8b8;
+  --color-warning-200: #f9d77a;
+  --color-warning-300: #f5c03e;
+  --color-warning-400: #e9a80b;
+  --color-warning-500: #c48a09;
+  --color-warning-600: #9c6d07;
+  --color-warning-700: #745005;
+  --color-warning-800: #4d3404;
+  --color-warning-900: #251a02;
+
+  /* 危险色 */
+  --color-danger-50: #fdecec;
+  --color-danger-100: #f9cfcf;
+  --color-danger-200: #f39e9e;
+  --color-danger-300: #ec6868;
+  --color-danger-400: #e43838;
+  --color-danger-500: #cc1f1f;
+  --color-danger-600: #a01919;
+  --color-danger-700: #741212;
+  --color-danger-800: #4a0c0c;
+  --color-danger-900: #250606;
+
+  /* 信息色 */
+  --color-info-50: #e6f0fc;
+  --color-info-100: #bdd7f6;
+  --color-info-200: #80b3ef;
+  --color-info-300: #458ee6;
+  --color-info-400: #1d70d8;
+  --color-info-500: #175ab0;
+  --color-info-600: #12478c;
+  --color-info-700: #0c3366;
+  --color-info-800: #082142;
+  --color-info-900: #041021;
+
+  font-family: 'Noto Sans SC', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 全局样式：设置字体与渐变背景 */
+body {
+  @apply font-sans text-primary-900;
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #1e3a5f 0%, #102a43 50%, #081a2d 100%);
+  background-attachment: fixed;
+}
+
+/* 淡入向上动画类 */
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out forwards;
+}
+
+/* 金色发光卡片效果 */
+.card-glow {
+  position: relative;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 0.75rem;
+  box-shadow:
+    0 0 0 1px rgba(201, 169, 98, 0.3),
+    0 4px 20px rgba(201, 169, 98, 0.15),
+    0 10px 40px rgba(30, 58, 95, 0.1);
+  transition: all 0.3s ease;
+}
+
+.card-glow:hover {
+  box-shadow:
+    0 0 0 2px rgba(201, 169, 98, 0.5),
+    0 8px 30px rgba(201, 169, 98, 0.25),
+    0 20px 60px rgba(30, 58, 95, 0.15);
+  transform: translateY(-2px);
+}
+
+/* 自定义细滚动条 */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #c9a962 rgba(30, 58, 95, 0.1);
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: rgba(30, 58, 95, 0.08);
+  border-radius: 3px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #c9a962, #a88a4a);
+  border-radius: 3px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #d4b76e, #b89a5a);
+}
+
+/* 全局颜色过渡效果 */
+* {
+  transition-property: color, background-color, border-color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
