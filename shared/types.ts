@@ -1,14 +1,24 @@
 // 投资方向类型
-export type InvestmentDirection = '检测能力建设' | '关键技术攻关' | '产线扩建';
+export type InvestmentDirection = "检测能力建设" | "关键技术攻关" | "产线扩建";
+
+// 评审阶段类型
+export type ReviewStage =
+  | "资格初审"
+  | "专家评议"
+  | "立项核额"
+  | "拨付审核"
+  | "结题验收";
 
 // 申请状态类型
 export type ApplicationStatus =
-  | '待初审'
-  | '评审中'
-  | '已立项'
-  | '拨付中'
-  | '已结题'
-  | '已驳回';
+  | "待初审"
+  | "初审通过"
+  | "评审中"
+  | "已立项"
+  | "拨付中"
+  | "已结题"
+  | "已驳回"
+  | "等待队列";
 
 // 支持附件类型
 export interface SupportingFile {
@@ -24,40 +34,81 @@ export interface SupportingFile {
   type: string;
 }
 
+// 评分维度定义
+export interface BaseScores {
+  // 资料完整性 0-100
+  completeness?: number;
+  // 合规性 0-100
+  compliance?: number;
+  // 综合印象分 0-100
+  overall?: number;
+}
+
+// 资格初审评分类型
+export interface PreliminaryScores extends BaseScores {
+  completeness: number;
+  compliance: number;
+  overall: number;
+}
+
 // 专家评分类型
 export interface ExpertScores {
-  // 技术可行性评分 0-100
+  // 技术可行性评分 0-100（权重20%）
   technical: number;
-  // 经济可行性评分 0-100
+  // 经济可行性评分 0-100（权重30%）
   economic: number;
-  // 团队实力评分 0-100
+  // 团队实力评分 0-100（权重20%）
   team: number;
-  // 风险控制评分 0-100
+  // 风险控制评分 0-100（权重30%）
   risk: number;
 }
+
+// 立项核额评分类型
+export interface ApprovalScores extends BaseScores {
+  overall: number;
+  // 额度合理性 0-100
+  amountRationality: number;
+  // 项目优先级 0-100
+  priority: number;
+}
+
+// 通用评分联合类型
+export type ReviewScores = PreliminaryScores | ExpertScores | ApprovalScores;
 
 // 评审记录类型
 export interface ReviewRecord {
   // 评审记录唯一标识
   id: string;
-  // 评审步骤名称，如：初审、专家评审、立项审批等
+  // 评审阶段
+  stage: ReviewStage;
+  // 评审步骤名称，兼容旧字段
   stepName: string;
   // 评审人姓名
   reviewer: string;
   // 评审时间 ISO 格式
   reviewedAt: string;
   // 评审结果：通过/驳回
-  result: '通过' | '驳回';
+  result: "通过" | "驳回";
   // 评审意见
   comment: string;
-  // 专家评分（仅专家评审时有值）
+  // 资格初审评分
+  preliminaryScores?: PreliminaryScores;
+  // 专家评分及加权总分
   scores?: ExpertScores;
-  // 加权总分（仅专家评审时有值）
   weightedScore?: number;
+  // 立项核额评分
+  approvalScores?: ApprovalScores;
+  // 通用综合得分（用于统一展示）
+  finalScore?: number;
 }
 
 // 里程碑状态类型
-export type MilestoneStatus = '待启动' | '待审核' | '审核通过' | '已拨款' | '已驳回';
+export type MilestoneStatus =
+  | "待启动"
+  | "待审核"
+  | "审核通过"
+  | "已拨款"
+  | "已驳回";
 
 // 里程碑类型
 export interface Milestone {
@@ -84,7 +135,7 @@ export interface Milestone {
 }
 
 // 拨款状态类型
-export type DisbursementStatus = '待放款' | '处理中' | '已到账' | '失败';
+export type DisbursementStatus = "待放款" | "处理中" | "已到账" | "失败";
 
 // 拨款记录类型
 export interface Disbursement {
@@ -106,6 +157,18 @@ export interface Disbursement {
   transactionId?: string;
   // 失败原因（状态为失败时有值）
   failureReason?: string;
+}
+
+// 评审阶段进度状态
+export interface ReviewProgress {
+  // 资格初审是否已完成
+  preliminaryDone: boolean;
+  // 专家评议是否已完成
+  expertDone: boolean;
+  // 立项核额是否已完成
+  approvalDone: boolean;
+  // 当前所在阶段
+  currentStage: ReviewStage | null;
 }
 
 // 基金申请类型
@@ -130,8 +193,10 @@ export interface FundApplication {
   status: ApplicationStatus;
   // 创建时间 ISO 格式
   createdAt: string;
-  // 当前步骤 0-5：0待初审 1初审完成 2专家评审 3立项审批 4拨付中 5已结题
-  currentStep: 0 | 1 | 2 | 3 | 4 | 5;
+  // 当前步骤 0-6：0待初审 1初审通过 2专家评议 3立项核额 4已立项 5拨付中 6已结题
+  currentStep: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  // 评审进度
+  reviewProgress: ReviewProgress;
   // 评审记录列表
   reviewRecords: ReviewRecord[];
   // 核定金额（元），已立项及以后状态有值
@@ -146,16 +211,30 @@ export interface FundApplication {
   inQueue?: boolean;
   // 队列中位置，inQueue=true时有值
   queuePosition?: number;
+  // 进入等待队列时间
+  queuedAt?: string;
 }
 
 // 基金池类型
 export interface FundPool {
   // 基金总额度（元）
   totalAmount: number;
-  // 已承诺额度（元）= 所有已立项项目核定金额之和
+  // 已立项锁定额度（元）= 所有已立项但尚未结题项目的核定金额之和
   committedAmount: number;
-  // 已实际拨付额度（元）
+  // 已实际拨付额度（元）= 所有已到账的拨款记录金额之和
   disbursedAmount: number;
+  // 等待队列占用预估额度
+  queuedReservedAmount: number;
   // 最近更新时间 ISO 格式
   updatedAt: string;
+}
+
+// 基金池计算结果扩展
+export interface FundPoolCalculated extends FundPool {
+  // 当前可用额度 = 总额度 - 已锁定额度
+  availableAmount: number;
+  // 剩余待拨付额度 = 已锁定额度 - 已实际拨付额度
+  remainingToDisburse: number;
+  // 使用率百分比
+  usageRate: number;
 }

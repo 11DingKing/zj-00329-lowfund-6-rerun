@@ -19,10 +19,10 @@ import {
 } from 'lucide-react';
 
 const DIMENSIONS = [
-  { key: 'technical', label: '技术可行性', weight: 0.35, desc: '技术路线合理性、创新性、可实现性' },
+  { key: 'technical', label: '技术可行性', weight: 0.20, desc: '技术路线合理性、创新性、可实现性' },
   { key: 'economic', label: '经济效益', weight: 0.30, desc: '预期收益、市场前景、投资回报' },
   { key: 'team', label: '团队能力', weight: 0.20, desc: '核心团队背景、执行力、行业经验' },
-  { key: 'risk', label: '风险评估', weight: 0.15, desc: '风险可控程度（得分越高风险越低）' },
+  { key: 'risk', label: '风险评估', weight: 0.30, desc: '风险可控程度（得分越高风险越低）' },
 ] as const;
 
 export default function ExpertReview() {

@@ -7,6 +7,7 @@ interface AmountDisplayProps {
   variant?: 'primary' | 'success' | 'warning' | 'danger' | 'gold';
   trend?: 'up' | 'down' | 'none';
   size?: 'sm' | 'lg';
+  sublabel?: string;
 }
 
 const variantStyles: Record<string, string> = {
@@ -31,6 +32,7 @@ export function AmountDisplay({
   variant = 'primary',
   trend = 'none',
   size = 'sm',
+  sublabel,
 }: AmountDisplayProps) {
   const TrendIcon = trend === 'up' ? ArrowUp : trend === 'down' ? ArrowDown : Minus;
   const trendColor = trend === 'up'
@@ -67,6 +69,15 @@ export function AmountDisplay({
       )}>
         {formatAmount(amount)}
       </div>
+      {sublabel && (
+        <div className={cn(
+          'mt-1.5',
+          size === 'lg' ? 'text-xs' : 'text-[11px]',
+          'text-gray-400',
+        )}>
+          {sublabel}
+        </div>
+      )}
     </div>
   );
 }

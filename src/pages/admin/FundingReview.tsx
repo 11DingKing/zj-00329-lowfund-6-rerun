@@ -91,8 +91,8 @@ export default function FundingReview() {
   const handleReview = async (milestoneId: string, pass: boolean, reason?: string) => {
     if (!id) return;
     await reviewMilestone(id, milestoneId, {
-      result: pass ? '审核通过' : '已驳回',
-      comment: reason ?? (pass ? '里程碑完成材料审核通过，同意拨款。' : '驳回'),
+      pass,
+      opinion: reason ?? (pass ? '里程碑完成材料审核通过，同意拨款。' : '驳回'),
       reviewer: '张主任',
     });
     showToast(pass ? '审核通过' : '已驳回');

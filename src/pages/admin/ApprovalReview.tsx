@@ -4,7 +4,7 @@ import { useFundStore } from '../../store/useFundStore';
 import { DirectionTag } from '../../components/DirectionTag';
 import { StatusBadge } from '../../components/StatusBadge';
 import { cn, formatAmount, formatDate, calculateWeightedScore } from '../../lib/utils';
-import type { ExpertScores } from '../../../shared/types';
+import type { ExpertScores, ApprovalScores, Milestone } from '../../../shared/types';
 import {
   Building2,
   User,
@@ -19,18 +19,24 @@ import {
   Check,
 } from 'lucide-react';
 
-const DIMENSIONS = [
-  { key: 'technical', label: '技术可行性', weight: 0.35 },
+const EXPERT_DIMENSIONS = [
+  { key: 'technical', label: '技术可行性', weight: 0.20 },
   { key: 'economic', label: '经济效益', weight: 0.30 },
   { key: 'team', label: '团队能力', weight: 0.20 },
-  { key: 'risk', label: '风险评估', weight: 0.15 },
+  { key: 'risk', label: '风险评估', weight: 0.30 },
+] as const;
+
+const APPROVAL_DIMENSIONS = [
+  { key: 'overall' as const, label: '综合评价', desc: '项目整体价值、企业综合实力' },
+  { key: 'amountRationality' as const, label: '额度合理性', desc: '申请金额与项目规模、实际需求的匹配度' },
+  { key: 'priority' as const, label: '项目优先级', desc: '产业带动效应、政策契合度、紧急程度' },
 ] as const;
 
 const MILESTONE_TEMPLATES = [
-  { name: '合同签订', pct: 0.30 },
-  { name: '中期检查', pct: 0.40 },
-  { name: '验收通过', pct: 0.20 },
-  { name: '质保期满', pct: 0.10 },
+  { name: '合同签订', pct: 0.30, description: '项目合同签订后，拨付首批启动资金', plannedDate: '2025-07-15' },
+  { name: '中期检查', pct: 0.40, description: '项目中期进度检查通过后拨付', plannedDate: '2025-10-15' },
+  { name: '验收通过', pct: 0.20, description: '项目整体验收通过后拨付', plannedDate: '2026-01-15' },
+  { name: '质保期满', pct: 0.10, description: '质保期结束无重大问题后拨付尾款', plannedDate: '2026-07-15' },
 ] as const;
 
 export default function ApprovalReview() {
@@ -42,8 +48,14 @@ export default function ApprovalReview() {
   const [toast, setToast] = useState<string | null>(null);
   const [resultModal, setResultModal] = useState<{
     success: boolean;
+    inQueue?: boolean;
     queuePosition?: number;
   } | null>(null);
+  const [approvalScores, setApprovalScores] = useState<ApprovalScores>({
+    overall: 70,
+    amountRationality: 70,
+    priority: 70,
+  });
 
   const application = applications.find((a) => a.id === id) || null;
 
@@ -68,12 +80,21 @@ export default function ApprovalReview() {
 
   const expertRecord = useMemo(() => {
     return application?.reviewRecords.find(
-      (r) => r.stepName === '专家评审' && r.result === '通过',
+      (r) => (r.stepName === '专家评审' || r.stepName === '专家评议') && r.result === '通过',
     );
   }, [application]);
 
   const expertScores: ExpertScores | null = expertRecord?.scores ?? null;
   const expertTotal = expertScores ? calculateWeightedScore(expertScores) : 0;
+
+  const approvalFinalScore = useMemo(() => {
+    return Math.round(((approvalScores.overall + approvalScores.amountRationality + approvalScores.priority) / 3) * 10) / 10;
+  }, [approvalScores]);
+
+  const handleApprovalScoreChange = (key: keyof ApprovalScores, value: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(value)));
+    setApprovalScores({ ...approvalScores, [key]: clamped });
+  };
 
   const approvedAmountYuan = approvedAmountWan * 10000;
 
@@ -84,6 +105,8 @@ export default function ApprovalReview() {
     return MILESTONE_TEMPLATES.map((tpl, idx) => ({
       index: idx + 1,
       name: tpl.name,
+      description: tpl.description,
+      plannedDate: tpl.plannedDate,
       pct: tpl.pct,
       amount: Math.round(approvedAmountYuan * tpl.pct),
     }));
@@ -101,17 +124,18 @@ export default function ApprovalReview() {
     }
 
     try {
-      await doApprove(id, {
+      const result = await doApprove(id, {
         approvedAmount: approvedAmountYuan,
         reviewer: '张主任',
         comment,
+        milestones: milestones as Omit<Milestone, 'id' | 'status'>[],
+        scores: approvalScores,
       });
 
-      const updatedApp = applications.find((a) => a.id === id);
-      if (updatedApp?.inQueue) {
-        setResultModal({ success: false, queuePosition: updatedApp.queuePosition });
-      } else {
+      if (result?.success) {
         setResultModal({ success: true });
+      } else if (result?.inQueue) {
+        setResultModal({ success: false, inQueue: true, queuePosition: result.data?.queuePosition });
       }
     } catch (e) {
       showToast('操作失败');
@@ -233,7 +257,7 @@ export default function ApprovalReview() {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  {DIMENSIONS.map((dim) => {
+                  {EXPERT_DIMENSIONS.map((dim) => {
                     const score = expertScores[dim.key as keyof ExpertScores];
                     return (
                       <div
@@ -259,7 +283,7 @@ export default function ApprovalReview() {
         <div className="lg:col-span-2 space-y-6">
           <div
             className={cn(
-              'rounded-xl p-6 shadow-sm sticky top-6',
+              'rounded-xl p-6 shadow-sm',
               exceeds
                 ? 'bg-red-50 border-2 border-red-300'
                 : 'bg-gradient-to-br from-amber-50 to-yellow-50 border-2 border-amber-400 shadow-[0_0_20px_rgba(217,119,6,0.1)]',
@@ -303,7 +327,67 @@ export default function ApprovalReview() {
           </div>
 
           <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-            <h3 className="text-lg font-bold text-gray-900 mb-5">立项核定</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-5">立项核额评分</h3>
+
+            <div
+              className={cn(
+                'rounded-xl p-4 mb-5 text-center',
+                approvalFinalScore >= 60
+                  ? 'bg-gradient-to-br from-primary-50 to-blue-50 border border-primary-300'
+                  : 'bg-red-50 border border-red-300',
+              )}
+            >
+              <div className="flex items-center justify-center gap-1 mb-1">
+                <Star className={cn('w-4 h-4', approvalFinalScore >= 60 ? 'text-primary-500' : 'text-red-400')} />
+                <span className={cn('text-xs font-semibold', approvalFinalScore >= 60 ? 'text-primary-700' : 'text-red-600')}>
+                  立项综合评分
+                </span>
+              </div>
+              <div className={cn('text-3xl font-black', approvalFinalScore >= 60 ? 'text-primary-600' : 'text-red-600')}>
+                {approvalFinalScore.toFixed(1)}
+              </div>
+            </div>
+
+            <div className="space-y-4 mb-5">
+              {APPROVAL_DIMENSIONS.map((dim) => {
+                const score = approvalScores[dim.key];
+                return (
+                  <div key={dim.key}>
+                    <div className="flex items-start justify-between mb-2">
+                      <div>
+                        <div className="text-sm font-semibold text-gray-800">{dim.label}</div>
+                        <div className="text-xs text-gray-400 mt-0.5">{dim.desc}</div>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={score}
+                            onChange={(e) =>
+                              handleApprovalScoreChange(dim.key, Number(e.target.value))
+                            }
+                            className="w-16 px-2 py-1 text-center text-lg font-bold text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400"
+                          />
+                          <span className="text-sm text-gray-400">/100</span>
+                        </div>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={score}
+                      onChange={(e) =>
+                        handleApprovalScoreChange(dim.key, Number(e.target.value))
+                      }
+                      className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-500"
+                    />
+                  </div>
+                );
+              })}
+            </div>
 
             <div className="mb-5">
               <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -347,7 +431,7 @@ export default function ApprovalReview() {
                       </div>
                       <div>
                         <div className="text-sm font-medium text-gray-800">{m.name}</div>
-                        <div className="text-xs text-gray-400">{(m.pct * 100).toFixed(0)}%</div>
+                        <div className="text-xs text-gray-400">{(m.pct * 100).toFixed(0)}% · {m.plannedDate}</div>
                       </div>
                     </div>
                     <div className="text-right">
@@ -412,10 +496,13 @@ export default function ApprovalReview() {
                   基金余额不足
                 </h3>
                 <p className="text-sm text-gray-500 mb-6">
-                  申请已进入等待队列，当前排位
-                  <span className="font-bold text-amber-600 mx-1">
-                    第 {resultModal.queuePosition} 位
-                  </span>
+                  申请已进入等待队列{resultModal.queuePosition && (
+                    <>，当前排位
+                    <span className="font-bold text-amber-600 mx-1">
+                      第 {resultModal.queuePosition} 位
+                    </span>
+                    </>
+                  )}
                   ，待基金额度释放后自动匹配
                 </p>
               </>

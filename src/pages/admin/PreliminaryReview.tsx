@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useFundStore } from '../../store/useFundStore';
 import { DirectionTag } from '../../components/DirectionTag';
 import { StatusBadge } from '../../components/StatusBadge';
-import { formatAmount, formatDate } from '../../lib/utils';
+import { cn, formatAmount, formatDate } from '../../lib/utils';
+import type { PreliminaryScores } from '../../../shared/types';
 import {
   Building2,
   User,
@@ -16,7 +17,14 @@ import {
   Check,
   X,
   ArrowLeft,
+  Star,
 } from 'lucide-react';
+
+const SCORE_DIMENSIONS = [
+  { key: 'completeness' as const, label: '资料完整性', desc: '申请材料是否齐全、格式是否规范' },
+  { key: 'compliance' as const, label: '合规性审查', desc: '是否符合产业政策、申报条件' },
+  { key: 'overall' as const, label: '综合印象', desc: '企业整体资质、项目基本情况评价' },
+] as const;
 
 export default function PreliminaryReview() {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +34,11 @@ export default function PreliminaryReview() {
   const [rejectModal, setRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const [scores, setScores] = useState<PreliminaryScores>({
+    completeness: 70,
+    compliance: 70,
+    overall: 70,
+  });
 
   const application = applications.find((a) => a.id === id) || null;
 
@@ -38,13 +51,23 @@ export default function PreliminaryReview() {
     setTimeout(() => setToast(null), 3000);
   };
 
+  const finalScore = useMemo(() => {
+    return Math.round(((scores.completeness + scores.compliance + scores.overall) / 3) * 10) / 10;
+  }, [scores]);
+
+  const handleScoreChange = (key: keyof PreliminaryScores, value: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(value)));
+    setScores({ ...scores, [key]: clamped });
+  };
+
   const handlePass = async () => {
     if (!id) return;
     const finalOpinion = opinion.trim() || '资格初审通过，材料齐全，进入专家评审阶段。';
     await doPreliminary(id, {
-      result: '通过',
-      comment: finalOpinion,
+      pass: true,
+      opinion: finalOpinion,
       reviewer: '张主任',
+      scores,
     });
     showToast('初审通过，申请已进入专家评审队列');
     setTimeout(() => navigate('/admin/review'), 1500);
@@ -62,9 +85,10 @@ export default function PreliminaryReview() {
       return;
     }
     await doPreliminary(id, {
-      result: '驳回',
-      comment: reason,
+      pass: false,
+      opinion: reason,
       reviewer: '张主任',
+      scores,
     });
     setRejectModal(false);
     showToast('申请已驳回');
@@ -214,7 +238,7 @@ export default function PreliminaryReview() {
 
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm sticky top-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-6">初审工作区</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-6">初审评分工作区</h3>
 
             <div className="mb-5 p-4 bg-gray-50 rounded-lg">
               <div className="flex items-center gap-3">
@@ -229,6 +253,103 @@ export default function PreliminaryReview() {
               </div>
             </div>
 
+            <div
+              className={cn(
+                'rounded-xl p-5 mb-6 text-center',
+                finalScore >= 60
+                  ? 'bg-gradient-to-br from-amber-50 to-yellow-50 border-2 border-amber-400 shadow-[0_0_20px_rgba(217,119,6,0.15)]'
+                  : 'bg-red-50 border-2 border-red-300',
+              )}
+            >
+              <div className="flex items-center justify-center gap-1 mb-1">
+                <Star
+                  className={cn(
+                    'w-4 h-4',
+                    finalScore >= 60 ? 'text-amber-500' : 'text-red-400',
+                  )}
+                />
+                <span
+                  className={cn(
+                    'text-xs font-semibold',
+                    finalScore >= 60 ? 'text-amber-700' : 'text-red-600',
+                  )}
+                >
+                  初审综合评分
+                </span>
+              </div>
+              <div
+                className={cn(
+                  'text-5xl font-black tracking-tight mb-1',
+                  finalScore >= 60 ? 'text-amber-600' : 'text-red-600',
+                )}
+              >
+                {finalScore.toFixed(1)}
+              </div>
+              <div
+                className={cn(
+                  'text-sm font-medium',
+                  finalScore >= 60 ? 'text-amber-700' : 'text-red-600',
+                )}
+              >
+                {finalScore >= 60 ? (
+                  '≥ 60 分，建议通过初审'
+                ) : (
+                  <>
+                    <span className="font-bold">低于 60 分</span>，建议驳回
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-5 mb-6">
+              {SCORE_DIMENSIONS.map((dim) => {
+                const score = scores[dim.key];
+                return (
+                  <div key={dim.key}>
+                    <div className="flex items-start justify-between mb-2">
+                      <div>
+                        <div className="text-sm font-semibold text-gray-800">
+                          {dim.label}
+                        </div>
+                        <div className="text-xs text-gray-400 mt-0.5">{dim.desc}</div>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={score}
+                            onChange={(e) =>
+                              handleScoreChange(
+                                dim.key,
+                                Number(e.target.value),
+                              )
+                            }
+                            className="w-16 px-2 py-1 text-center text-lg font-bold text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-amber-400"
+                          />
+                          <span className="text-sm text-gray-400">/100</span>
+                        </div>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={score}
+                      onChange={(e) =>
+                        handleScoreChange(
+                          dim.key,
+                          Number(e.target.value),
+                        )
+                      }
+                      className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
             <div className="mb-6">
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 审核意见
@@ -238,7 +359,7 @@ export default function PreliminaryReview() {
                 value={opinion}
                 onChange={(e) => setOpinion(e.target.value)}
                 placeholder="请填写审核意见..."
-                rows={5}
+                rows={4}
                 className="w-full px-4 py-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-amber-400 resize-none"
               />
             </div>

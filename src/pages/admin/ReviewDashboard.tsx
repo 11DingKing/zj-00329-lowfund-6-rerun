@@ -41,22 +41,32 @@ export default function ReviewDashboard() {
     const preliminary = applications.filter((a) => a.status === '待初审');
 
     const expert = applications.filter((a) => {
-      if (a.currentStep < 1) return false;
-      const hasPrelimPass = a.reviewRecords.some((r) => r.stepName === '初审' && r.result === '通过');
-      const hasExpert = a.reviewRecords.some((r) => r.stepName === '专家评审');
+      if (a.status !== '初审通过' && a.status !== '评审中') return false;
+      if (a.reviewProgress?.expertDone) return false;
+      const hasPrelimPass = a.reviewRecords.some(
+        (r) => (r.stepName === '初审' || r.stepName === '资格初审') && r.result === '通过',
+      );
+      const hasExpert = a.reviewRecords.some(
+        (r) => r.stepName === '专家评审' || r.stepName === '专家评议',
+      );
       return hasPrelimPass && !hasExpert;
     });
 
     const approval = applications.filter((a) => {
-      const expertRecord = a.reviewRecords.find((r) => r.stepName === '专家评审' && r.result === '通过');
+      if (a.status !== '评审中') return false;
+      if (a.reviewProgress?.approvalDone || a.approvedAmount) return false;
+      const expertRecord = a.reviewRecords.find(
+        (r) =>
+          (r.stepName === '专家评审' || r.stepName === '专家评议') && r.result === '通过',
+      );
       if (!expertRecord?.scores) return false;
       const score = expertRecord.weightedScore ?? calculateWeightedScore(expertRecord.scores);
-      if (score < 60) return false;
-      return !a.approvedAmount;
+      return score >= 60;
     });
 
     const funding = applications.filter((a) => {
       if (a.status !== '已立项' && a.status !== '拨付中') return false;
+      if (a.inQueue) return false;
       return a.milestones?.some((m) => m.status === '待审核');
     });
 
@@ -79,9 +89,10 @@ export default function ReviewDashboard() {
 
   const handlePreliminaryPass = (id: string) => {
     doPreliminary(id, {
-      result: '通过',
-      comment: '资格初审通过，进入专家评审阶段。',
+      pass: true,
+      opinion: '资格初审通过，进入专家评审阶段。',
       reviewer: '张主任',
+      scores: { completeness: 80, compliance: 80, overall: 80 },
     }).then(() => {
       showToast('初审通过，申请已进入专家评审队列');
     });
@@ -98,9 +109,10 @@ export default function ReviewDashboard() {
       return;
     }
     doPreliminary(rejectModal.id, {
-      result: '驳回',
-      comment: rejectModal.reason,
+      pass: false,
+      opinion: rejectModal.reason,
       reviewer: '张主任',
+      scores: { completeness: 50, compliance: 50, overall: 50 },
     }).then(() => {
       setRejectModal(null);
       showToast('已驳回申请');
@@ -234,7 +246,8 @@ function ReviewQueueCard({
   onEnterReview,
 }: ReviewQueueCardProps) {
   const expertRecord = application.reviewRecords.find(
-    (r) => r.stepName === '专家评审' && r.result === '通过',
+    (r) =>
+      (r.stepName === '专家评审' || r.stepName === '专家评议') && r.result === '通过',
   );
   const expertScore =
     expertRecord?.scores && expertRecord.weightedScore !== undefined

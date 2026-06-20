@@ -47,7 +47,10 @@ const formatFileSize = (bytes: number) => {
 
 function ReviewRecordItem({ record }: { record: ReviewRecord }) {
   const [expanded, setExpanded] = useState(true);
-  const hasScores = record.scores && record.weightedScore;
+  const hasExpertScores = record.scores && record.weightedScore;
+  const hasPreliminaryScores = !!record.preliminaryScores;
+  const hasApprovalScores = !!record.approvalScores;
+  const hasFinalScore = record.finalScore !== undefined && record.finalScore !== null;
 
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
@@ -73,6 +76,11 @@ function ReviewRecordItem({ record }: { record: ReviewRecord }) {
           <div className="text-left">
             <div className="flex items-center gap-2">
               <span className="font-bold text-gray-900">{record.stepName}</span>
+              {record.stage && (
+                <span className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-gray-100 text-gray-600">
+                  {record.stage}
+                </span>
+              )}
               <span
                 className={cn(
                   'px-2 py-0.5 text-xs font-medium rounded-full',
@@ -93,10 +101,10 @@ function ReviewRecordItem({ record }: { record: ReviewRecord }) {
                 <Calendar className="w-3 h-3" />
                 {formatDate(record.reviewedAt)}
               </span>
-              {hasScores && (
+              {hasFinalScore && (
                 <span className="flex items-center gap-1 text-amber-700 font-semibold">
                   <Target className="w-3 h-3" />
-                  {record.weightedScore}分
+                  {record.finalScore}分
                 </span>
               )}
             </div>
@@ -120,7 +128,44 @@ function ReviewRecordItem({ record }: { record: ReviewRecord }) {
                 </p>
               </div>
             </div>
-            {hasScores && (
+
+            {hasPreliminaryScores && (
+              <div className="mt-4 p-3 bg-warning-50/50 rounded-lg border border-warning-100">
+                <div className="text-xs text-gray-600 font-medium mb-2">
+                  初审评分明细
+                </div>
+                <div className="grid grid-cols-3 gap-3 text-sm">
+                  <div>
+                    <div className="text-xs text-gray-500">资料完整性</div>
+                    <div className="font-bold text-gray-900 mt-0.5">
+                      {record.preliminaryScores!.completeness}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-500">合规性审查</div>
+                    <div className="font-bold text-gray-900 mt-0.5">
+                      {record.preliminaryScores!.compliance}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-500">综合印象</div>
+                    <div className="font-bold text-gray-900 mt-0.5">
+                      {record.preliminaryScores!.overall}
+                    </div>
+                  </div>
+                </div>
+                {hasFinalScore && (
+                  <div className="mt-3 pt-3 border-t border-warning-200/50 flex items-center justify-between">
+                    <span className="text-xs text-gray-600">综合平均分</span>
+                    <span className="text-lg font-bold text-warning-700">
+                      {record.finalScore} 分
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {hasExpertScores && (
               <div className="mt-4 p-3 bg-amber-50/50 rounded-lg border border-amber-100">
                 <div className="text-xs text-gray-600 font-medium mb-2">
                   专家评分明细
@@ -157,6 +202,42 @@ function ReviewRecordItem({ record }: { record: ReviewRecord }) {
                     {record.weightedScore} 分
                   </span>
                 </div>
+              </div>
+            )}
+
+            {hasApprovalScores && (
+              <div className="mt-4 p-3 bg-primary-50/50 rounded-lg border border-primary-100">
+                <div className="text-xs text-gray-600 font-medium mb-2">
+                  立项核额评分明细
+                </div>
+                <div className="grid grid-cols-3 gap-3 text-sm">
+                  <div>
+                    <div className="text-xs text-gray-500">综合评价</div>
+                    <div className="font-bold text-gray-900 mt-0.5">
+                      {record.approvalScores!.overall}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-500">额度合理性</div>
+                    <div className="font-bold text-gray-900 mt-0.5">
+                      {record.approvalScores!.amountRationality}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-500">项目优先级</div>
+                    <div className="font-bold text-gray-900 mt-0.5">
+                      {record.approvalScores!.priority}
+                    </div>
+                  </div>
+                </div>
+                {hasFinalScore && (
+                  <div className="mt-3 pt-3 border-t border-primary-200/50 flex items-center justify-between">
+                    <span className="text-xs text-gray-600">综合平均分</span>
+                    <span className="text-lg font-bold text-primary-700">
+                      {record.finalScore} 分
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>

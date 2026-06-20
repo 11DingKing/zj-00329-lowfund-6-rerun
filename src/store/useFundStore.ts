@@ -1,16 +1,18 @@
 import { create } from 'zustand';
 import type {
   FundApplication,
-  FundPool,
+  FundPoolCalculated,
   ExpertScores,
-  MilestoneStatus,
+  PreliminaryScores,
+  ApprovalScores,
+  Milestone,
 } from '../../shared/types';
 
 type UserRole = 'enterprise' | 'admin' | null;
 
 interface FundStoreState {
   applications: FundApplication[];
-  fundPool: (FundPool & { availableAmount: number; remainingReserve: number }) | null;
+  fundPool: FundPoolCalculated | null;
   currentUser: { role: UserRole; enterpriseName?: string } | null;
   loading: boolean;
   error: string | null;
@@ -20,16 +22,32 @@ interface FundStoreState {
   fetchApplicationById: (id: string) => Promise<FundApplication | null>;
   fetchFundPool: () => Promise<void>;
   createApplication: (data: Partial<FundApplication>) => Promise<FundApplication | null>;
-  doPreliminary: (id: string, body: { result: '通过' | '驳回'; comment: string; reviewer: string }) => Promise<void>;
-  doExpertScore: (id: string, body: { scores: ExpertScores; reviewer: string; comment: string }) => Promise<void>;
-  doApprove: (id: string, body: { approvedAmount: number; reviewer: string; comment: string }) => Promise<void>;
+  doPreliminary: (id: string, body: {
+    pass: boolean;
+    opinion: string;
+    reviewer: string;
+    scores?: PreliminaryScores;
+  }) => Promise<void>;
+  doExpertScore: (id: string, body: {
+    scores: ExpertScores;
+    reviewer: string;
+    opinion: string;
+    passThreshold?: number;
+  }) => Promise<void>;
+  doApprove: (id: string, body: {
+    approvedAmount: number;
+    reviewer: string;
+    opinion: string;
+    milestones?: Omit<Milestone, 'id' | 'status'>[];
+    scores?: ApprovalScores;
+  }) => Promise<{ success: boolean; inQueue?: boolean; data?: FundApplication } | null>;
   reviewMilestone: (
     id: string,
     milestoneId: string,
-    body: { result: MilestoneStatus; comment: string; reviewer: string }
+    body: { pass: boolean; opinion: string; reviewer: string }
   ) => Promise<void>;
   releaseFund: (id: string, milestoneId: string) => Promise<void>;
-  completeApplication: (id: string) => Promise<void>;
+  completeApplication: (id: string, body?: { reviewer?: string; opinion?: string }) => Promise<void>;
   fetchQueue: () => Promise<FundApplication[]>;
   processQueue: () => Promise<void>;
   setUser: (role: UserRole, enterpriseName?: string) => void;
@@ -45,12 +63,6 @@ async function safeFetch<T>(url: string, options?: RequestInit): Promise<T> {
     throw new Error(err.error || `请求失败: ${res.status}`);
   }
   return res.json() as Promise<T>;
-}
-
-function computeFundPool(pool: FundPool) {
-  const availableAmount = pool.totalAmount - pool.committedAmount;
-  const remainingReserve = pool.totalAmount - pool.disbursedAmount;
-  return { ...pool, availableAmount, remainingReserve };
 }
 
 export const useFundStore = create<FundStoreState>((set, get) => ({
@@ -103,8 +115,8 @@ export const useFundStore = create<FundStoreState>((set, get) => ({
   fetchFundPool: async () => {
     set({ loading: true, error: null });
     try {
-      const data = await safeFetch<FundPool>(`${BASE_URL}/fund-pool`);
-      set({ fundPool: computeFundPool(data), loading: false });
+      const data = await safeFetch<FundPoolCalculated>(`${BASE_URL}/fund-pool`);
+      set({ fundPool: data, loading: false });
     } catch (e) {
       set({ error: (e as Error).message, loading: false });
     }
@@ -157,14 +169,20 @@ export const useFundStore = create<FundStoreState>((set, get) => ({
   doApprove: async (id, body) => {
     set({ loading: true, error: null });
     try {
-      await safeFetch(`${BASE_URL}/applications/${id}/approve`, {
+      const result = await safeFetch<{
+        success: boolean;
+        inQueue?: boolean;
+        data?: FundApplication;
+      }>(`${BASE_URL}/applications/${id}/approve`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       await Promise.all([get().fetchApplications(), get().fetchFundPool()]);
+      return result;
     } catch (e) {
       set({ error: (e as Error).message, loading: false });
+      return null;
     }
   },
 
@@ -194,10 +212,14 @@ export const useFundStore = create<FundStoreState>((set, get) => ({
     }
   },
 
-  completeApplication: async (id) => {
+  completeApplication: async (id, body) => {
     set({ loading: true, error: null });
     try {
-      await safeFetch(`${BASE_URL}/applications/${id}/complete`, { method: 'PUT' });
+      await safeFetch(`${BASE_URL}/applications/${id}/complete`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body ?? {}),
+      });
       await Promise.all([get().fetchApplications(), get().fetchFundPool()]);
     } catch (e) {
       set({ error: (e as Error).message, loading: false });
